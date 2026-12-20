@@ -1,0 +1,16 @@
+# Big files: stay on Drive/local, never on GitHub
+checkpoints/
+data/
+
+# Python junk
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Notebook and editor junk
+.ipynb_checkpoints/
+.vscode/
+
+# Virtual environments (if you create one later)
+.venv/
+venv/

@@ -1,0 +1,14 @@
+torch
+torchvision
+numpy
+scipy
+pandas
+matplotlib
+pyyaml
+tqdm
+pytest
+
+# Optional, used ONLY inside tests to cross-check our from-scratch code:
+# scikit-image
+# torchattacks
+# grad-cam
