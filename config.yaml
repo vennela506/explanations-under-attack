@@ -1,0 +1,46 @@
+seed: 42
+
+paths:
+  data_dir: ./data
+  ckpt_dir: ./checkpoints
+  results_dir: ./results
+  logs_dir: ./logs
+
+data:
+  batch_size: 128
+  num_workers: 2
+  eval_subset_size: 1000     # stratified, 100 per class, from the TEST set
+  val_subset_size: 1000      # held out from TRAIN set for monitoring only
+
+train:
+  epochs: 30
+  optimizer: sgd
+  lr: 0.1
+  momentum: 0.9
+  nesterov: true
+  weight_decay: 5.0e-4
+  scheduler: cosine
+  amp: true                  # training step only; never for attacks or Grad-CAM
+  seeds: [42, 43, 44]        # standard model; adversarial models use seed 42 only
+
+attack:
+  eps_255: [1, 2, 4, 8]      # divide by 255 in code
+  pgd_steps: 10
+  pgd_alpha_factor: 2.5      # alpha = factor * eps / steps
+  pgd_random_start: true
+
+adv_train:
+  eps_255: 8
+  fgsm_at:
+    alpha_factor: 1.25       # alpha = 1.25 * eps with random init (Wong et al. 2020)
+  pgd_at:
+    steps: 7
+    alpha_255: 2
+    random_start: true
+  attack_mode_bn: eval       # model.eval() while generating adversarial examples
+
+explain:
+  target_layer: layer4
+  top_k_percent: 20
+  modes: [fixed_class, predicted_class]
+  bootstrap_resamples: 1000
