@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from torch.utils.data import Subset
+import torch
+from torch.utils.data import DataLoader, Subset
 from torchvision import datasets, transforms
 
 CLASS_NAMES = [
@@ -100,3 +101,30 @@ def get_eval_indices(cfg: dict[str, Any]) -> list[int]:
 def get_eval_set(cfg: dict[str, Any]) -> Subset:
     """The 1,000-image stratified eval subset as a dataset."""
     return Subset(get_test_set(cfg), get_eval_indices(cfg))
+def get_loaders(cfg: dict[str, Any], seed: int | None = None) -> dict[str, DataLoader]:
+    """Build the train / val / test / eval DataLoaders.
+
+    `seed` controls the train shuffling order (defaults to cfg['seed']).
+    """
+    bs = cfg["data"]["batch_size"]
+    nw = cfg["data"]["num_workers"]
+    common = dict(
+        batch_size=bs,
+        num_workers=nw,
+        pin_memory=torch.cuda.is_available(),
+        persistent_workers=nw > 0,   # keep workers alive between epochs (faster)
+    )
+
+    train_set, val_set = get_train_val_sets(cfg)
+
+    # Dedicated generator: the shuffle order depends only on this seed,
+    # not on whatever else happened to use the global RNG before.
+    g = torch.Generator()
+    g.manual_seed(cfg["seed"] if seed is None else seed)
+
+    return {
+        "train": DataLoader(train_set, shuffle=True, drop_last=True, generator=g, **common),
+        "val": DataLoader(val_set, shuffle=False, **common),
+        "test": DataLoader(get_test_set(cfg), shuffle=False, **common),
+        "eval": DataLoader(get_eval_set(cfg), shuffle=False, **common),
+    }
