@@ -60,3 +60,43 @@ def get_train_val_sets(cfg: dict[str, Any]) -> tuple[Subset, Subset]:
     train_idx = [i for i in range(len(train_aug)) if i not in val_set_idx]
 
     return Subset(train_aug, train_idx), Subset(train_plain, val_idx)
+def get_test_set(cfg: dict[str, Any]) -> datasets.CIFAR10:
+    """The full 10,000-image CIFAR-10 test set (no augmentation)."""
+    return datasets.CIFAR10(
+        cfg["paths"]["data_dir"], train=False, download=True, transform=EVAL_TRANSFORM
+    )
+
+
+def get_eval_indices(cfg: dict[str, Any]) -> list[int]:
+    """Return indices of the stratified eval subset (100 test images per class).
+
+    Chosen once with a fixed seed, saved to results/eval_indices.json, and
+    reloaded from that file afterwards so every model sees the same images.
+    """
+    path = _results_dir(cfg) / "eval_indices.json"
+    if path.exists():
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)["eval_indices"]
+
+    n_classes = len(CLASS_NAMES)
+    per_class = cfg["data"]["eval_subset_size"] // n_classes   # 1000 // 10 = 100
+    targets = np.array(get_test_set(cfg).targets)              # labels of all 10,000 test images
+    rng = np.random.RandomState(cfg["seed"])                   # local RNG, fixed seed
+
+    chosen: list[int] = []
+    for c in range(n_classes):
+        class_idx = np.where(targets == c)[0]                  # all test images of class c
+        # replace=False: never pick the same image twice
+        chosen.extend(rng.choice(class_idx, size=per_class, replace=False).tolist())
+
+    chosen.sort()
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(
+            {"seed": cfg["seed"], "per_class": per_class, "eval_indices": chosen}, f
+        )
+    return chosen
+
+
+def get_eval_set(cfg: dict[str, Any]) -> Subset:
+    """The 1,000-image stratified eval subset as a dataset."""
+    return Subset(get_test_set(cfg), get_eval_indices(cfg))
